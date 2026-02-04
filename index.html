@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Budget Tracker | Northview College</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --income: #2ecc71;
+            --expense: #e74c3c;
+            --dark: #2c3e50;
+            --light: #ecf0f1;
+        }
+
+        body { font-family: 'Segoe UI', sans-serif; background: #f8f9fa; margin: 0; padding: 20px; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        
+        h1 { text-align: center; color: var(--dark); }
+
+        .summary-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 30px; }
+        .card { padding: 20px; border-radius: 8px; text-align: center; color: white; }
+        .card.income { background: var(--income); }
+        .card.expense { background: var(--expense); }
+        .card.balance { background: var(--dark); }
+
+        .input-section { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 10px; margin-bottom: 20px; }
+        input, select, button { padding: 12px; border: 1px solid #ddd; border-radius: 6px; }
+        
+        .btn-add { background: var(--dark); color: white; cursor: pointer; border: none; }
+        .btn-add:hover { opacity: 0.9; }
+
+        .controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+
+        .transaction-list { list-style: none; padding: 0; }
+        .item { display: flex; justify-content: space-between; padding: 12px; border-radius: 6px; margin-bottom: 8px; align-items: center; color: white; }
+        .item.income { background: var(--income); }
+        .item.expense { background: var(--expense); }
+        .delete-btn { background: transparent; border: 1px solid white; color: white; cursor: pointer; border-radius: 4px; padding: 2px 8px; }
+
+        .chart-container { width: 300px; margin: 30px auto; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Budget Tracker</h1>
+
+    <div class="summary-cards">
+        <div class="card income"><h3>Income</h3><p id="totalIncome">$0.00</p></div>
+        <div class="card expense"><h3>Expense</h3><p id="totalExpense">$0.00</p></div>
+        <div class="card balance"><h3>Balance</h3><p id="totalBalance">$0.00</p></div>
+    </div>
+
+    <div class="input-section">
+        <input type="text" id="desc" placeholder="Description">
+        <input type="number" id="amount" placeholder="Amount">
+        <select id="type">
+            <option value="income">Income</option>
+            <option value="expense">Expense</option>
+        </select>
+        <button class="btn-add" id="addBtn">Add</button>
+    </div>
+
+    <div class="controls">
+        <h3>Transactions</h3>
+        <select id="filter">
+            <option value="all">All</option>
+            <option value="income">Income</option>
+            <option value="expense">Expense</option>
+        </select>
+    </div>
+
+    <ul id="list" class="transaction-list"></ul>
+
+    <div class="chart-container">
+        <canvas id="budgetChart"></canvas>
+    </div>
+</div>
+
+<script>
+    const list = document.getElementById('list');
+    const descInput = document.getElementById('desc');
+    const amountInput = document.getElementById('amount');
+    const typeInput = document.getElementById('type');
+    const filterSelect = document.getElementById('filter');
+    const addBtn = document.getElementById('addBtn');
+
+    let transactions = JSON.parse(localStorage.getItem('transactions')) || [];
+    let myChart;
+
+    function updateStorage() {
+        localStorage.setItem('transactions', JSON.stringify(transactions));
+        render();
+    }
+
+    function render() {
+        const filter = filterSelect.value;
+        list.innerHTML = '';
+
+        let inc = 0, exp = 0;
+
+        const filtered = transactions.filter(t => filter === 'all' || t.type === filter);
+
+        transactions.forEach(t => {
+            if(t.type === 'income') inc += t.amount;
+            else exp += t.amount;
+        });
+
+        filtered.forEach((t, index) => {
+            const li = document.createElement('li');
+            li.className = `item ${t.type}`;
+            li.innerHTML = `
+                <span>${t.desc}</span>
+                <span>$${t.amount.toFixed(2)}</span>
+                <button class="delete-btn" onclick="remove(${index})">x</button>
+            `;
+            list.appendChild(li);
+        });
+
+        document.getElementById('totalIncome').innerText = `$${inc.toFixed(2)}`;
+        document.getElementById('totalExpense').innerText = `$${exp.toFixed(2)}`;
+        document.getElementById('totalBalance').innerText = `$${(inc - exp).toFixed(2)}`;
+
+        updateChart(inc, exp);
+    }
+
+    function add() {
+        const desc = descInput.value.trim();
+        const amount = parseFloat(amountInput.value);
+        if(!desc || isNaN(amount)) return;
+
+        transactions.push({ desc, amount, type: typeInput.value });
+        descInput.value = ''; amountInput.value = '';
+        updateStorage();
+    }
+
+    window.remove = (i) => {
+        transactions.splice(i, 1);
+        updateStorage();
+    };
+
+    function updateChart(inc, exp) {
+        const ctx = document.getElementById('budgetChart').getContext('2d');
+        if (myChart) myChart.destroy();
+        myChart = new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: ['Income', 'Expense'],
+                datasets: [{
+                    data: [inc, exp],
+                    backgroundColor: ['#2ecc71', '#e74c3c']
+                }]
+            }
+        });
+    }
+
+    addBtn.addEventListener('click', add);
+    filterSelect.addEventListener('change', render);
+    render();
+</script>
+
+</body>
+</html>
